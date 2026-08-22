@@ -1,0 +1,1 @@
+# cricufo-scoreboard
