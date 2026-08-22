@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CricUFO Live Score</title>
 <style>
-body{margin:0;background:#111;color:white;font-family:Arial}
-h1{text-align:center}
+body{margin:0;background:#111;color:#fff;font-family:Arial}
+h1{text-align:center;padding:15px}
 #score{max-width:650px;margin:auto;padding:15px}
-.card{background:#222;border-radius:15px;padding:20px;margin-bottom:15px}
-.match{font-size:20px;font-weight:bold}
-.status{margin:12px 0;color:#00ff66}
-.score{font-size:24px;font-weight:bold;margin:8px 0}
+.card{background:#222;border-radius:15px;padding:20px}
+.match{font-size:21px;font-weight:bold}
+.status{margin:15px 0;color:#00ff66}
+.score{font-size:25px;font-weight:bold;margin:10px 0}
 </style>
 </head>
 
@@ -29,18 +29,21 @@ const d=await r.json();
 
 const matches=d.data||[];
 
-const upcoming=matches.filter(m=>!m.matchEnded);
+const m=matches.find(x=>{
+const n=x.name.toLowerCase();
+return n.includes("india") && n.includes("sri lanka");
+});
 
-if(upcoming.length===0){
+if(!m){
 document.getElementById("score").innerHTML=
-'<div class="card">No upcoming/live match found.</div>';
+`<div class="card">
+<div class="match">🇮🇳 India vs Sri Lanka 🇱🇰</div>
+<div class="status">Match data will appear when available</div>
+</div>`;
 return;
 }
 
-let html="";
-
-upcoming.forEach(m=>{
-html+=`<div class="card">
+let html=`<div class="card">
 <div class="match">${m.name}</div>
 <div class="status">${m.status||"Match starting soon"}</div>`;
 
@@ -50,13 +53,12 @@ html+=`<div>${s.inning}</div>
 });
 
 html+="</div>";
-});
 
 document.getElementById("score").innerHTML=html;
 
 }catch(e){
 document.getElementById("score").innerHTML=
-'<div class="card">Loading error — API connection problem</div>';
+'<div class="card">Loading error</div>';
 }
 }
 
