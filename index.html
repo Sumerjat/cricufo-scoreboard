@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CricUFO Live</title>
+<title>CricUFO Live Score</title>
 <style>
-body{margin:0;background:#111;color:#fff;font-family:Arial}
-h1{text-align:center;padding:20px}
-#score{max-width:600px;margin:auto;padding:15px}
-.card{background:#222;border-radius:15px;padding:20px}
-.team{font-size:20px;margin-top:15px}
-.score{font-size:28px;font-weight:bold;margin-top:5px}
-.status{margin-top:20px;color:#00ff66}
+body{margin:0;background:#111;color:white;font-family:Arial}
+h1{text-align:center}
+#score{max-width:650px;margin:auto;padding:15px}
+.card{background:#222;border-radius:15px;padding:20px;margin-bottom:15px}
+.match{font-size:20px;font-weight:bold}
+.status{margin:12px 0;color:#00ff66}
+.score{font-size:24px;font-weight:bold;margin:8px 0}
 </style>
 </head>
 
@@ -22,42 +22,46 @@ h1{text-align:center;padding:20px}
 <script>
 const API="https://cricufo-api.sumerkadwasra.workers.dev/";
 
-async function load(){
+async function loadScore(){
 try{
 const r=await fetch(API);
 const d=await r.json();
 
-const m=(d.data||[]).find(x=>{
-const n=x.name.toLowerCase();
-return n.includes("india")&&n.includes("sri lanka");
-});
+const matches=d.data||[];
 
-if(!m){
+const upcoming=matches.filter(m=>!m.matchEnded);
+
+if(upcoming.length===0){
 document.getElementById("score").innerHTML=
-'<div class="card"><h2>India vs Sri Lanka</h2><p>Match data will appear when available.</p></div>';
+'<div class="card">No upcoming/live match found.</div>';
 return;
 }
 
-let html='<div class="card"><h2>'+m.name+'</h2>';
+let html="";
 
-html+='<div class="status">'+m.status+'</div>';
+upcoming.forEach(m=>{
+html+=`<div class="card">
+<div class="match">${m.name}</div>
+<div class="status">${m.status||"Match starting soon"}</div>`;
 
 (m.score||[]).forEach(s=>{
-html+='<div class="team">'+s.inning+
-'<div class="score">'+s.r+'/'+s.w+' ('+s.o+' ov)</div></div>';
+html+=`<div>${s.inning}</div>
+<div class="score">${s.r}/${s.w} (${s.o} ov)</div>`;
 });
 
-html+='</div>';
+html+="</div>";
+});
+
 document.getElementById("score").innerHTML=html;
 
 }catch(e){
 document.getElementById("score").innerHTML=
-'<div class="card">Loading error</div>';
+'<div class="card">Loading error — API connection problem</div>';
 }
 }
 
-load();
-setInterval(load,30000);
+loadScore();
+setInterval(loadScore,30000);
 </script>
 </body>
 </html>
