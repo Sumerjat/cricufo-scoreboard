@@ -1,12 +1,64 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CricUFO Live</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CricUFO Live Score</title>
+<style>
+body{font-family:Arial;background:#111;color:white;margin:0;padding:20px}
+.card{max-width:600px;margin:auto;background:#222;padding:20px;border-radius:15px}
+h1{text-align:center}
+.team{font-size:22px;margin:15px 0}
+.score{font-size:30px;font-weight:bold}
+.status{text-align:center;color:#0f0;margin-top:20px}
+</style>
 </head>
 <body>
-  <h1>CricUFO Live</h1>
-  <p>Live Score Loading...</p>
+<div class="card">
+<h1>🏏 CricUFO Live</h1>
+<div id="match">Loading...</div>
+</div>
+
+<script>
+const API="https://cricufo-api.sumerkadwasra.workers.dev/";
+
+async function loadScore(){
+  try{
+    const res=await fetch(API);
+    const matches=await res.json();
+
+    const match=matches.find(m=>
+      m.name.toLowerCase().includes("india") &&
+      m.name.toLowerCase().includes("sri lanka")
+    );
+
+    if(!match){
+      document.getElementById("match").innerHTML=
+      "<h2>India vs Sri Lanka</h2><p>Match data will appear when available.</p>";
+      return;
+    }
+
+    let html="<h2>"+match.name+"</h2>";
+
+    html+="<p>"+match.status+"</p>";
+
+    if(match.score){
+      match.score.forEach(s=>{
+        html+="<div class='team'>"+s.inning+
+        "<div class='score'>"+s.r+"/"+s.w+
+        " ("+s.o+" overs)</div></div>";
+      });
+    }
+
+    document.getElementById("match").innerHTML=html;
+
+  }catch(e){
+    document.getElementById("match").innerHTML="Loading error";
+  }
+}
+
+loadScore();
+setInterval(loadScore,30000);
+</script>
 </body>
 </html>
