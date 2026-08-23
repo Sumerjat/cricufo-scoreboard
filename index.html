@@ -155,6 +155,12 @@ body{
  color:#aaa
 }
 
+.error{
+ color:#ff6666;
+ text-align:center;
+ padding:20px
+}
+
 @media(max-width:500px){
  .score{font-size:40px}
  .player img{width:65px;height:65px}
@@ -179,42 +185,59 @@ const API =
 const FALLBACK_IMG =
 "https://h.cricapi.com/img/icon512.png";
 
+
 async function loadScore(){
 
  try{
 
-   /* Current matches */
-   const res = await fetch(API);
+   const res = await fetch(
+     API + "?t=" + Date.now(),
+     {
+       cache:"no-store"
+     }
+   );
+
+   if(!res.ok){
+     throw new Error("API error");
+   }
+
    const data = await res.json();
 
-   const matches = data.data || [];
+   const matches = Array.isArray(data.data)
+     ? data.data
+     : [];
 
    /*
-    केवल India vs Sri Lanka मैच
-    और 24 August 2026 का मैच
+    India vs Sri Lanka
+    अब DATE की जरूरत नहीं
    */
+
    const match = matches.find(m => {
 
-     const name = (m.name || "").toLowerCase();
+     const name =
+       String(m.name || "").toLowerCase();
 
-     const india =
-       name.includes("india");
+     const teams =
+       Array.isArray(m.teams)
+       ? m.teams.join(" ").toLowerCase()
+       : "";
 
-     const sri =
-       name.includes("sri lanka");
+     const text = name + " " + teams;
 
-     const date =
-       String(m.date || "");
+     return (
+       text.includes("india") &&
+       text.includes("sri lanka")
+     );
 
-     return india &&
-            sri &&
-            date === "2026-08-24";
    });
+
 
    if(!match){
 
      document.getElementById("app").innerHTML = `
+
        <div class="main-score">
+
          <div class="match">
            🇮🇳 India vs Sri Lanka 🇱🇰
          </div>
@@ -224,15 +247,21 @@ async function loadScore(){
          </div>
 
          <div class="status">
-           Match data अभी उपलब्ध नहीं है
+           Live match data नहीं मिला
          </div>
+
        </div>
+
      `;
 
      return;
    }
 
-   /* Match scorecard */
+
+   /*
+    Scorecard
+   */
+
    let scorecard = null;
 
    try{
@@ -241,26 +270,52 @@ async function loadScore(){
        await fetch(
          API +
          "scorecard?id=" +
-         encodeURIComponent(match.id)
+         encodeURIComponent(match.id) +
+         "&t=" +
+         Date.now(),
+         {
+           cache:"no-store"
+         }
        );
 
-     scorecard = await sc.json();
+     if(sc.ok){
+       scorecard = await sc.json();
+     }
 
    }catch(e){
-     scorecard = null;
+
+     console.log(
+       "Scorecard error:",
+       e
+     );
+
    }
 
-   renderMatch(match,scorecard);
+
+   renderMatch(
+     match,
+     scorecard
+   );
+
 
  }catch(error){
 
+   console.log(error);
+
    document.getElementById("app").innerHTML = `
+
      <div class="main-score">
-       <div class="score">⚠️</div>
+
+       <div class="score">
+         ⚠️
+       </div>
+
        <div class="status">
          Live score loading error
        </div>
+
      </div>
+
    `;
 
  }
@@ -268,138 +323,304 @@ async function loadScore(){
 }
 
 
-function renderMatch(match,scorecard){
 
- const scores = match.score || [];
+function renderMatch(
+ match,
+ scorecard
+){
 
- let current =
-   scores.length ?
-   scores[scores.length-1] :
-   null;
-
- let teamScore =
-   current ?
-   `${current.r}/${current.w}` :
-   "--";
-
- let overs =
-   current ?
-   `${current.o} ov` :
-   "0 ov";
+ const scores =
+   Array.isArray(match.score)
+   ? match.score
+   : [];
 
 
  /*
-  Scorecard API में fields उपलब्ध होने पर
-  इन्हें automatically पढ़ेगा।
+  Current score
+ */
+
+ let current =
+   scores.length
+   ? scores[scores.length - 1]
+   : null;
+
+
+ let teamScore =
+   current
+   ? `${current.r}/${current.w}`
+   : "--";
+
+
+ let overs =
+   current
+   ? `${current.o} ov`
+   : "0 ov";
+
+
+ /*
+  Players
  */
 
  let batsmen = [];
  let bowlers = [];
 
- if(scorecard && scorecard.data){
 
-   const d = scorecard.data;
+ if(scorecard){
+
+   const d =
+     scorecard.data ||
+     scorecard;
+
 
    /*
-    अलग-अलग API response structures को
-    संभालने की कोशिश
+    Possible batting fields
    */
 
    if(Array.isArray(d.batsmen))
      batsmen = d.batsmen;
 
-   if(Array.isArray(d.batting))
+   else if(Array.isArray(d.batting))
      batsmen = d.batting;
+
+
+   /*
+    Possible bowling fields
+   */
 
    if(Array.isArray(d.bowlers))
      bowlers = d.bowlers;
 
-   if(Array.isArray(d.bowling))
+   else if(Array.isArray(d.bowling))
      bowlers = d.bowling;
+
+
+   /*
+    Sometimes data is inside innings
+   */
+
+   if(
+     batsmen.length === 0 &&
+     Array.isArray(d.innings)
+   ){
+
+     for(
+       const inning of d.innings
+     ){
+
+       if(
+         Array.isArray(
+           inning.batsmen
+         )
+       ){
+
+         batsmen =
+           inning.batsmen;
+
+       }
+
+       if(
+         Array.isArray(
+           inning.bowlers
+         )
+       ){
+
+         bowlers =
+           inning.bowlers;
+
+       }
+
+     }
+
+   }
+
  }
 
 
- let p1 = batsmen[0] || {};
- let p2 = batsmen[1] || {};
- let b1 = bowlers[0] || {};
+ let p1 =
+   batsmen[0] || {};
 
+ let p2 =
+   batsmen[1] || {};
+
+ let b1 =
+   bowlers[0] || {};
+
+
+ /*
+  Names
+ */
 
  const p1name =
    p1.name ||
    p1.batsman ||
+   p1.batsmanName ||
    "Batsman 1";
+
 
  const p2name =
    p2.name ||
    p2.batsman ||
+   p2.batsmanName ||
    "Batsman 2";
+
 
  const bname =
    b1.name ||
    b1.bowler ||
+   b1.bowlerName ||
    "Bowler";
 
+
+ /*
+  Images
+ */
 
  const p1img =
    p1.img ||
    p1.image ||
+   p1.playerImg ||
    FALLBACK_IMG;
+
 
  const p2img =
    p2.img ||
    p2.image ||
+   p2.playerImg ||
    FALLBACK_IMG;
+
 
  const bimg =
    b1.img ||
    b1.image ||
+   b1.playerImg ||
    FALLBACK_IMG;
 
 
+ /*
+  Batter 1
+ */
+
  const p1runs =
-   p1.r ?? p1.runs ?? 0;
+   p1.r ??
+   p1.runs ??
+   p1.run ??
+   0;
+
 
  const p1balls =
-   p1.b ?? p1.balls ?? 0;
+   p1.b ??
+   p1.balls ??
+   0;
+
 
  const p1fours =
-   p1["4s"] ?? p1.fours ?? 0;
+   p1["4s"] ??
+   p1.fours ??
+   0;
+
 
  const p1sixes =
-   p1["6s"] ?? p1.sixes ?? 0;
+   p1["6s"] ??
+   p1.sixes ??
+   0;
 
+
+ /*
+  Batter 2
+ */
 
  const p2runs =
-   p2.r ?? p2.runs ?? 0;
+   p2.r ??
+   p2.runs ??
+   p2.run ??
+   0;
+
 
  const p2balls =
-   p2.b ?? p2.balls ?? 0;
+   p2.b ??
+   p2.balls ??
+   0;
+
 
  const p2fours =
-   p2["4s"] ?? p2.fours ?? 0;
+   p2["4s"] ??
+   p2.fours ??
+   0;
+
 
  const p2sixes =
-   p2["6s"] ?? p2.sixes ?? 0;
+   p2["6s"] ??
+   p2.sixes ??
+   0;
 
+
+ /*
+  Bowler
+ */
 
  const bruns =
-   b1.r ?? b1.runs ?? 0;
+   b1.r ??
+   b1.runs ??
+   0;
+
 
  const bwickets =
-   b1.w ?? b1.wickets ?? 0;
+   b1.w ??
+   b1.wickets ??
+   0;
+
 
  const bovers =
-   b1.o ?? b1.overs ?? 0;
+   b1.o ??
+   b1.overs ??
+   0;
 
 
  /*
   Partnership
  */
- const partnership =
-   Number(p1runs) + Number(p2runs);
+
+ let partnership = 0;
 
 
- document.getElementById("app").innerHTML = `
+ if(
+   scorecard &&
+   scorecard.data
+ ){
+
+   partnership =
+     scorecard.data.partnership ??
+     scorecard.data.currentPartnership ??
+     0;
+
+ }
+
+
+ /*
+  अगर API partnership नहीं देती
+  तो दोनों batsman का total
+ */
+
+ if(
+   !partnership ||
+   Number(partnership) === 0
+ ){
+
+   partnership =
+     Number(p1runs) +
+     Number(p2runs);
+
+ }
+
+
+ /*
+  HTML
+ */
+
+ document.getElementById(
+   "app"
+ ).innerHTML = `
+
 
    <div class="match">
      ${match.name}
@@ -425,11 +646,14 @@ function renderMatch(match,scorecard){
 
    <div class="players">
 
+
      <div class="player">
 
        <img
-        src="${p1img}"
-        onerror="this.src='${FALLBACK_IMG}'"
+         src="${p1img}"
+         onerror="
+           this.src='${FALLBACK_IMG}'
+         "
        >
 
        <div class="player-name">
@@ -437,21 +661,27 @@ function renderMatch(match,scorecard){
        </div>
 
        <div class="player-score">
-         ${p1runs} (${p1balls})
+         ${p1runs}
+         (${p1balls})
        </div>
 
        <div class="player-info">
-         4s: ${p1fours} &nbsp; 6s: ${p1sixes}
+         4s: ${p1fours}
+         &nbsp;
+         6s: ${p1sixes}
        </div>
 
      </div>
 
 
+
      <div class="player">
 
        <img
-        src="${p2img}"
-        onerror="this.src='${FALLBACK_IMG}'"
+         src="${p2img}"
+         onerror="
+           this.src='${FALLBACK_IMG}'
+         "
        >
 
        <div class="player-name">
@@ -459,14 +689,18 @@ function renderMatch(match,scorecard){
        </div>
 
        <div class="player-score">
-         ${p2runs} (${p2balls})
+         ${p2runs}
+         (${p2balls})
        </div>
 
        <div class="player-info">
-         4s: ${p2fours} &nbsp; 6s: ${p2sixes}
+         4s: ${p2fours}
+         &nbsp;
+         6s: ${p2sixes}
        </div>
 
      </div>
+
 
    </div>
 
@@ -488,7 +722,9 @@ function renderMatch(match,scorecard){
 
      <img
        src="${bimg}"
-       onerror="this.src='${FALLBACK_IMG}'"
+       onerror="
+         this.src='${FALLBACK_IMG}'
+       "
      >
 
      <div>
@@ -498,9 +734,13 @@ function renderMatch(match,scorecard){
        </div>
 
        <div class="bowler-info">
-         ${bovers} overs ·
-         ${bruns} runs ·
+
+         ${bovers} overs
+         ·
+         ${bruns} runs
+         ·
          ${bwickets} wickets
+
        </div>
 
      </div>
@@ -515,14 +755,29 @@ function renderMatch(match,scorecard){
      </div>
 
      ${
-       scores.map(s => `
-         <div style="padding:7px 0">
+       scores.map(
+         s => `
+
+         <div
+           style="
+             padding:7px 0
+           "
+         >
+
            ${s.inning}
+
            :
-           <b>${s.r}/${s.w}</b>
+
+           <b>
+             ${s.r}/${s.w}
+           </b>
+
            (${s.o} ov)
+
          </div>
-       `).join("")
+
+         `
+       ).join("")
      }
 
    </div>
@@ -532,10 +787,21 @@ function renderMatch(match,scorecard){
 }
 
 
+/*
+  पहली बार तुरंत चलाओ
+*/
+
 loadScore();
 
-/* हर 30 सेकंड में नया score */
-setInterval(loadScore,30000);
+
+/*
+  हर 15 सेकंड में update
+*/
+
+setInterval(
+  loadScore,
+  15000
+);
 
 </script>
 
